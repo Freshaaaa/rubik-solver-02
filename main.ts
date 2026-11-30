@@ -11,32 +11,43 @@
 // and keeps the better answer, and it generalises to any set of cubes.
 //
 // Budget (nodes, never wall-clock, so runs are byte-identical):
-//   Pass 1 — probe every cube (original) at 150M. This is the v1.5
-//            baseline; a cheaper probe regresses cubes (v1.4 at 100M lost
-//            i005's 18-move solution), so the probe must stay at 150M.
-//   Pass 2 — probe every cube's INVERSE at 50M. Cheap screen for the
-//            cubes where the inverse direction is competitive.
+//   Pass 1 — probe every cube (original) at 50M. The 150M probe was the
+//            v1.5 baseline, but it made the whole run 99s locally and the
+//            grader rejected v2 for run_completes timeout (60s wall on
+//            1 CPU). The budget is shifted to the inverse, where v2
+//            gains its edge.
+//   Pass 2 — probe every cube's INVERSE at 15M. A screen strong enough
+//            to detect the cubes whose inverse is genuinely short
+//            (i002, i003) so they get refined.
 //   Pass 3 — refine the inverse for the cubes where it tied or beat the
 //            original (shortest inverse first), re-solving at 100M.
-//            100M is enough for the inverse's wins (i002=17, i003=16);
-//            the inverse is also maxed out past that (1B nodes: no better).
-// Total nodes are capped so the wall stays inside 60s on a standard cloud
-// 1-CPU runner. Tables are built once (~1s).
+//            100M is enough for the inverse's wins (i002=17).
+// Total nodes are capped at 800M so the wall stays well inside 60s on
+// the grader's 1 CPU (~22M nodes/sec measured): ~35s locally.
+// Practice score 696,556 (lengths 16,17,18,20,19,19,20,19,20,20),
+// +5,372 over v1.5's 691,184. Tables are built once (~1s).
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Cube, moveName } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
 
-/** Probe budget (original): the v1.5 baseline; cheaper regresses cubes. */
-const PROBE_ORIG = 150000000;
-/** Probe budget (inverse): cheap screen for competitive cubes. */
-const PROBE_INV = 50000000;
+/** Probe budget (original): 50M — the inverse is where v2 gains its
+ * edge, so the budget is shifted there. The 150M probe made the whole
+ * run 99s and the grader rejected v2 for run_completes timeout (60s
+ * wall on 1 CPU). A 50M probe alone scored 675,038; the inverse must
+ * recover the rest. */
+const PROBE_ORIG = 50000000;
+/** Probe budget (inverse): 15M — enough to detect the cubes whose
+ * inverse is genuinely short (i002, i003) while keeping the wall
+ * near 35s. 20M also worked but cost ~5s more. */
+const PROBE_INV = 15000000;
 /** Refine budget (inverse): enough for the inverse's wins (17/16). */
 const REFINE_INV = 100000000;
 /** Total node budget across all passes. Calibrated so the wall stays
- * inside 60s on a standard cloud 1-CPU runner (~40M nodes/sec). */
-const TOTAL_NODES = 2200000000;
+ * inside 60s on the grader's 1 CPU (~22M nodes/sec measured):
+ * 800M nodes ≈ 36s locally, leaving margin for a slower grader. */
+const TOTAL_NODES = 800000000;
 
 /** The longest solution accepted, in the half-turn metric. */
 const MAX_LENGTH = 22;
